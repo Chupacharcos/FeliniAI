@@ -41,6 +41,13 @@ FEATURE_COLS = [
 ]
 
 ALLERGY_INFO = {
+    'sin_alergia': {
+        'nombre': 'Sin indicios de alergia',
+        'descripcion': 'Los síntomas descritos no son compatibles con un cuadro alérgico activo. Tu gato parece estar sano o con molestias mínimas que no requieren tratamiento específico.',
+        'sintomas_tipicos': ['Piel en buen estado', 'Sin prurito significativo', 'Sin lesiones visibles'],
+        'urgencia': 'leve',
+        'color': '#27ae60'
+    },
     'alergia_pulgas': {
         'nombre': 'Dermatitis Alérgica a la Picadura de Pulga (DAPP)',
         'descripcion': 'La hipersensibilidad a la saliva de pulgas es la causa más común de prurito en gatos. Un solo mordisco puede desencadenar una reacción intensa que dura semanas.',
@@ -244,6 +251,29 @@ def fuse_predictions(clinical: dict, visual: dict) -> dict:
     }
 
 
+SLIDER_KEYS = ['picor_intenso', 'estornudos', 'vomitos_recurrentes', 'diarrea_cronica', 'lamido_excesivo', 'rascado_cara_cuello']
+LESION_KEYS = ['lesion_cuello', 'lesion_base_orejas', 'lesion_abdomen', 'lesion_patas', 'lesion_cara', 'lesion_base_cola']
+RED_FLAG_KEYS = ['presencia_pulgas', 'cambio_reciente_dieta', 'respuesta_corticoides', 'diagnostico_previo']
+
+
+def check_no_allergy(symptoms_dict: dict, visual_result: dict = None) -> bool:
+    """Devuelve True si los síntomas son insuficientes para un cuadro alérgico."""
+    slider_sum = sum(symptoms_dict.get(k, 0) for k in SLIDER_KEYS)
+    has_red_flag = any(symptoms_dict.get(k, 0) for k in RED_FLAG_KEYS)
+    has_lesion = any(symptoms_dict.get(k, 0) for k in LESION_KEYS)
+
+    # Síntomas muy bajos sin señales de alarma → no hay alergia
+    if slider_sum <= 3 and not has_red_flag and not has_lesion:
+        return True
+
+    # Visual muestra piel sana con alta confianza y síntomas leves
+    if visual_result and visual_result.get('clase_visual') == 'piel_sana':
+        if visual_result.get('confianza', 0) > 0.65 and slider_sum <= 5 and not has_red_flag:
+            return True
+
+    return False
+
+
 def get_llm_recommendation(tipo_alergia: str, symptoms: dict, cat_info: dict = None) -> str:
     """Genera recomendación de tratamiento con Groq LLM."""
     try:
@@ -259,25 +289,37 @@ def get_llm_recommendation(tipo_alergia: str, symptoms: dict, cat_info: dict = N
         cat_age = cat_info.get('edad_meses', 36) if cat_info else 36
         cat_age_years = cat_age / 12
 
-        sintomas_presentes = []
-        if symptoms.get('picor_intenso', 0) >= 3:
-            sintomas_presentes.append(f"picor intenso (nivel {symptoms.get('picor_intenso')})")
-        if symptoms.get('vomitos_recurrentes', 0) >= 3:
-            sintomas_presentes.append("vómitos recurrentes")
-        if symptoms.get('diarrea_cronica', 0) >= 3:
-            sintomas_presentes.append("diarrea crónica")
-        if symptoms.get('estornudos', 0) >= 3:
-            sintomas_presentes.append("estornudos")
-        if symptoms.get('lamido_excesivo', 0) >= 3:
-            sintomas_presentes.append("lamido excesivo")
-        if symptoms.get('presencia_pulgas', 0):
-            sintomas_presentes.append("presencia de pulgas confirmada")
-        if symptoms.get('lesion_base_cola', 0):
-            sintomas_presentes.append("lesiones en base de cola")
-        if symptoms.get('lesion_cara', 0):
-            sintomas_presentes.append("lesiones en cara")
+        if tipo_alergia == 'sin_alergia':
+            prompt = f"""Eres un asistente veterinario especializado en dermatología felina.
+El análisis indica que el gato ({cat_age_years:.1f} años) NO presenta signos compatibles con alergia activa.
 
-        prompt = f"""Eres un asistente veterinario especializado en dermatología felina.
+Proporciona en tono tranquilizador:
+1. **Buenas noticias** (confirma que los síntomas descritos no son preocupantes)
+2. **Cuidados preventivos** (3-4 hábitos para mantener la piel y salud del gato)
+3. **Cuándo volver a analizar** (señales que sí deberían llevar al veterinario)
+4. **Consejo de revisión rutinaria** (frecuencia recomendada de visitas veterinarias)
+
+Sé conciso, positivo y empático. Máximo 400 palabras."""
+        else:
+            sintomas_presentes = []
+            if symptoms.get('picor_intenso', 0) >= 3:
+                sintomas_presentes.append(f"picor intenso (nivel {symptoms.get('picor_intenso')})")
+            if symptoms.get('vomitos_recurrentes', 0) >= 3:
+                sintomas_presentes.append("vómitos recurrentes")
+            if symptoms.get('diarrea_cronica', 0) >= 3:
+                sintomas_presentes.append("diarrea crónica")
+            if symptoms.get('estornudos', 0) >= 3:
+                sintomas_presentes.append("estornudos")
+            if symptoms.get('lamido_excesivo', 0) >= 3:
+                sintomas_presentes.append("lamido excesivo")
+            if symptoms.get('presencia_pulgas', 0):
+                sintomas_presentes.append("presencia de pulgas confirmada")
+            if symptoms.get('lesion_base_cola', 0):
+                sintomas_presentes.append("lesiones en base de cola")
+            if symptoms.get('lesion_cara', 0):
+                sintomas_presentes.append("lesiones en cara")
+
+            prompt = f"""Eres un asistente veterinario especializado en dermatología felina.
 Basándote en el diagnóstico diferencial, genera una recomendación de manejo para el propietario.
 
 DIAGNÓSTICO: {info.get('nombre', tipo_alergia)}
@@ -309,12 +351,12 @@ Finaliza recordando que debe consultar al veterinario."""
 
 # --- Pydantic Models ---
 class SymptomsInput(BaseModel):
-    picor_intenso: int = Field(default=3, ge=1, le=5)
-    estornudos: int = Field(default=1, ge=1, le=5)
-    vomitos_recurrentes: int = Field(default=1, ge=1, le=5)
-    diarrea_cronica: int = Field(default=1, ge=1, le=5)
-    lamido_excesivo: int = Field(default=2, ge=1, le=5)
-    rascado_cara_cuello: int = Field(default=2, ge=1, le=5)
+    picor_intenso: int = Field(default=0, ge=0, le=5)
+    estornudos: int = Field(default=0, ge=0, le=5)
+    vomitos_recurrentes: int = Field(default=0, ge=0, le=5)
+    diarrea_cronica: int = Field(default=0, ge=0, le=5)
+    lamido_excesivo: int = Field(default=0, ge=0, le=5)
+    rascado_cara_cuello: int = Field(default=0, ge=0, le=5)
     lesion_cuello: int = Field(default=0, ge=0, le=1)
     lesion_base_orejas: int = Field(default=0, ge=0, le=1)
     lesion_abdomen: int = Field(default=0, ge=0, le=1)
@@ -396,22 +438,91 @@ async def analyze_image(file: UploadFile = File(...)):
 
 
 @router.post("/analyze/full")
-async def analyze_full(data: FullAnalysisInput):
-    """Pipeline completo: síntomas + LLM. Diagnóstico fusionado + recomendación."""
+async def analyze_full(
+    symptoms: str = Form(...),
+    file: Optional[UploadFile] = File(None)
+):
+    """Pipeline completo: síntomas clínicos + imagen opcional + LLM.
+
+    - symptoms: JSON string con los campos de SymptomsInput
+    - file: imagen JPG/PNG del gato (opcional)
+    """
     if xgb_model is None:
         raise HTTPException(status_code=503, detail="Modelo clínico no disponible")
 
-    symptoms_dict = data.symptoms.model_dump()
-    clinical_result = clinical_predict(symptoms_dict)
+    # Parsear síntomas desde JSON string
+    try:
+        import json as _json
+        symptoms_raw = _json.loads(symptoms)
+        symptoms_obj = SymptomsInput(**symptoms_raw)
+        symptoms_dict = symptoms_obj.model_dump()
+    except Exception as e:
+        raise HTTPException(status_code=422, detail=f"Error en síntomas: {e}")
 
-    # Fusión (solo clínica si no hay visión)
-    final_result = fuse_predictions(clinical_result, None)
+    # Módulo clínico
+    clinical_result = clinical_predict(symptoms_dict)
+    if clinical_result is None:
+        raise HTTPException(status_code=500, detail="Error en predicción clínica")
+
+    # Módulo visual (si hay imagen y modelo disponible)
+    visual_result = None
+    visual_allergy_probs = None
+    modulos_usados = ['clinico']
+
+    if file and file.filename and vision_model is not None:
+        try:
+            if not file.content_type.startswith('image/'):
+                raise HTTPException(status_code=400, detail="El archivo debe ser una imagen")
+            image_bytes = await file.read()
+            if len(image_bytes) > 10 * 1024 * 1024:
+                raise HTTPException(status_code=400, detail="Imagen demasiado grande (máx 10MB)")
+            visual_result = analyze_image_tensor(image_bytes)
+            if visual_result:
+                visual_allergy_probs = visual_to_allergy_probs(visual_result)
+                modulos_usados.append('visual')
+        except HTTPException:
+            raise
+        except Exception as e:
+            print(f"Error en módulo visual (ignorado): {e}")
+
+    # Detección de gato sano (sin alergia)
+    cat_info = {'edad_meses': symptoms_dict.get('edad_meses', 36)}
+    if check_no_allergy(symptoms_dict, visual_result):
+        llm_text = get_llm_recommendation('sin_alergia', symptoms_dict, cat_info)
+        no_allergy_detail = ALLERGY_INFO['sin_alergia']
+        # Probabilidades orientativas (distribuidas uniformemente para mostrar "incertidumbre positiva")
+        no_allergy_probs = {k: 0.25 for k in ['alergia_pulgas', 'alergia_alimentaria', 'alergia_ambiental', 'alergia_contacto']}
+        return {
+            'diagnostico': {
+                'tipo_alergia_probable': 'sin_alergia',
+                'nombre_clinico': no_allergy_detail['nombre'],
+                'probabilidades': no_allergy_probs,
+                'confianza': 0.0,
+                'descripcion': no_allergy_detail['descripcion'],
+                'sintomas_tipicos': no_allergy_detail['sintomas_tipicos'],
+                'urgencia': 'leve',
+                'color': no_allergy_detail['color'],
+                'modulos_usados': modulos_usados,
+                'fusion': None
+            },
+            'visual': {
+                'clase_visual': visual_result['clase_visual'],
+                'confianza_visual': visual_result['confianza'],
+                'probabilidades_visuales': visual_result['probabilidades']
+            } if visual_result else None,
+            'recomendacion_tratamiento': llm_text,
+            'disclaimer': DISCLAIMER,
+            'vision_disponible': vision_model is not None
+        }
+
+    # Fusión clínica + visual
+    final_result = fuse_predictions(clinical_result, visual_allergy_probs)
 
     # LLM
     llm_text = get_llm_recommendation(
         final_result['tipo_alergia_probable'],
         symptoms_dict,
-        data.cat_info
+        cat_info
     )
 
     allergy_type = final_result['tipo_alergia_probable']
@@ -427,8 +538,14 @@ async def analyze_full(data: FullAnalysisInput):
             'sintomas_tipicos': allergy_detail.get('sintomas_tipicos', []),
             'urgencia': allergy_detail.get('urgencia', 'moderada'),
             'color': allergy_detail.get('color', '#64ffda'),
-            'modulos_usados': ['clinico'] + (['visual'] if vision_model else [])
+            'modulos_usados': modulos_usados,
+            'fusion': final_result.get('fusion')
         },
+        'visual': {
+            'clase_visual': visual_result['clase_visual'],
+            'confianza_visual': visual_result['confianza'],
+            'probabilidades_visuales': visual_result['probabilidades']
+        } if visual_result else None,
         'recomendacion_tratamiento': llm_text,
         'disclaimer': DISCLAIMER,
         'vision_disponible': vision_model is not None
