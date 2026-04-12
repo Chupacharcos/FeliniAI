@@ -1,0 +1,64 @@
+{
+  "fusion_weights": {
+    "vision": 0.45,
+    "clinical": 0.55
+  },
+  "allergy_classes": [
+    "alergia_pulgas",
+    "alergia_alimentaria",
+    "alergia_ambiental",
+    "alergia_contacto"
+  ],
+  "visual_classes": [
+    "piel_sana",
+    "alopecia",
+    "dermatitis",
+    "miliary_dermatitis",
+    "eosinophilic_plaque",
+    "parasitos_externos"
+  ],
+  "visual_to_allergy_map": {
+    "piel_sana": {
+      "alergia_pulgas": 0.05,
+      "alergia_alimentaria": 0.05,
+      "alergia_ambiental": 0.05,
+      "alergia_contacto": 0.05
+    },
+    "alopecia": {
+      "alergia_pulgas": 0.3,
+      "alergia_alimentaria": 0.3,
+      "alergia_ambiental": 0.2,
+      "alergia_contacto": 0.2
+    },
+    "dermatitis": {
+      "alergia_pulgas": 0.2,
+      "alergia_alimentaria": 0.25,
+      "alergia_ambiental": 0.35,
+      "alergia_contacto": 0.2
+    },
+    "miliary_dermatitis": {
+      "alergia_pulgas": 0.5,
+      "alergia_alimentaria": 0.2,
+      "alergia_ambiental": 0.2,
+      "alergia_contacto": 0.1
+    },
+    "eosinophilic_plaque": {
+      "alergia_pulgas": 0.15,
+      "alergia_alimentaria": 0.3,
+      "alergia_ambiental": 0.4,
+      "alergia_contacto": 0.15
+    },
+    "parasitos_externos": {
+      "alergia_pulgas": 0.75,
+      "alergia_alimentaria": 0.05,
+      "alergia_ambiental": 0.1,
+      "alergia_contacto": 0.1
+    }
+  },
+  "vision_model_available": false,
+  "model_accuracy": {
+    "clinical_f1": 0.9675,
+    "clinical_accuracy": 0.9909,
+    "vision_accuracy": null
+  }
+}
