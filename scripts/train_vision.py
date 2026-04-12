@@ -95,10 +95,18 @@ def main():
     total_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
     print(f"Parámetros entrenables: {total_params:,}")
 
+    # --- Pesos de clase para compensar desequilibrio (eosinophilic_plaque x35 menos que dermatitis) ---
+    import numpy as np
+    class_counts = np.array([len(list((DATA_DIR / cls).glob('*.jpg')))
+                              for cls in full_dataset.classes])
+    class_weights = torch.tensor(1.0 / (class_counts / class_counts.min()),
+                                 dtype=torch.float32).to(device)
+    print(f"Pesos por clase: {dict(zip(full_dataset.classes, class_weights.tolist()))}")
+
     # --- Optimizador y scheduler ---
     optimizer = optim.Adam(filter(lambda p: p.requires_grad, model.parameters()), lr=LR)
     scheduler = optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=EPOCHS)
-    criterion = nn.CrossEntropyLoss()
+    criterion = nn.CrossEntropyLoss(weight=class_weights)
 
     # --- Training loop ---
     best_val_acc = 0.0
