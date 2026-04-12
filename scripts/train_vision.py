@@ -105,8 +105,8 @@ def main():
     sample_weights = [1.0 / class_counts_train[l] for l in train_labels]
     sampler = WeightedRandomSampler(sample_weights, num_samples=len(train_indices), replacement=True)
 
-    train_loader = DataLoader(train_ds_t, batch_size=BATCH_SIZE, sampler=sampler, num_workers=2)
-    val_loader = DataLoader(val_ds_t, batch_size=BATCH_SIZE, shuffle=False, num_workers=2)
+    train_loader = DataLoader(train_ds_t, batch_size=BATCH_SIZE, sampler=sampler, num_workers=0)
+    val_loader = DataLoader(val_ds_t, batch_size=BATCH_SIZE, shuffle=False, num_workers=0)
 
     # --- Modelo: MobileNetV2 con fine-tuning últimas 3 capas ---
     model = models.mobilenet_v2(weights=models.MobileNet_V2_Weights.IMAGENET1K_V1)

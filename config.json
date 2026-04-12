@@ -1,7 +1,7 @@
 {
   "fusion_weights": {
-    "vision": 0.45,
-    "clinical": 0.55
+    "vision": 0.3,
+    "clinical": 0.7
   },
   "allergy_classes": [
     "alergia_pulgas",
@@ -55,10 +55,10 @@
       "alergia_contacto": 0.1
     }
   },
-  "vision_model_available": false,
+  "vision_model_available": true,
   "model_accuracy": {
     "clinical_f1": 0.9675,
     "clinical_accuracy": 0.9909,
-    "vision_accuracy": null
+    "vision_accuracy": 0.9342
   }
 }
