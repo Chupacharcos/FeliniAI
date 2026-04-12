@@ -15,17 +15,19 @@ import time
 import torch
 import torch.nn as nn
 import torch.optim as optim
-from torch.utils.data import DataLoader, random_split
+from torch.utils.data import DataLoader, random_split, WeightedRandomSampler
 from torchvision import datasets, models, transforms
 from pathlib import Path
 
 DATA_DIR = Path('data/vision/augmented')
 MODEL_PATH = 'models/mobilenet_feline.pt'
-EPOCHS = 30
+EPOCHS = 20
 BATCH_SIZE = 32
 LR = 0.001
 IMG_SIZE = 224
 NUM_CLASSES = 6
+# Max imágenes por clase para DataLoader (subsample mayorías para tiempo de entrenamiento viable en CPU)
+MAX_PER_CLASS = 1200
 
 
 def main():
@@ -52,22 +54,59 @@ def main():
         transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
     ])
 
-    # --- Dataset ---
+    # --- Dataset con subsampling para mantener tiempo de entrenamiento en CPU ~3h ---
+    import numpy as np
     full_dataset = datasets.ImageFolder(str(DATA_DIR))
     print(f"Clases detectadas: {full_dataset.classes}")
-    print(f"Total imágenes: {len(full_dataset)}")
+    print(f"Total imágenes disponibles: {len(full_dataset)}")
 
-    val_size = int(0.15 * len(full_dataset))
-    train_size = len(full_dataset) - val_size
-    train_ds, val_ds = random_split(full_dataset, [train_size, val_size],
-                                     generator=torch.Generator().manual_seed(42))
+    # Subsamplear clases con más de MAX_PER_CLASS imágenes (mantener todas las minoritarias)
+    all_indices = list(range(len(full_dataset)))
+    all_labels = [full_dataset.targets[i] for i in all_indices]
 
-    # Aplicar transforms por separado
-    train_ds.dataset.transform = train_transform
-    val_ds.dataset.transform = val_transform
+    selected = []
+    rng = np.random.default_rng(42)
+    for cls_idx in range(len(full_dataset.classes)):
+        cls_indices = [i for i, l in zip(all_indices, all_labels) if l == cls_idx]
+        n_select = min(len(cls_indices), MAX_PER_CLASS)
+        chosen = rng.choice(cls_indices, size=n_select, replace=False).tolist()
+        selected.extend(chosen)
+        print(f"  {full_dataset.classes[cls_idx]}: {len(cls_indices)} → usando {n_select}")
 
-    train_loader = DataLoader(train_ds, batch_size=BATCH_SIZE, shuffle=True, num_workers=2)
-    val_loader = DataLoader(val_ds, batch_size=BATCH_SIZE, shuffle=False, num_workers=2)
+    print(f"Dataset reducido: {len(selected)} imágenes")
+
+    # Split train/val sobre el subset
+    rng.shuffle(selected)
+    val_size = int(0.15 * len(selected))
+    train_size = len(selected) - val_size
+    val_indices = selected[:val_size]
+    train_indices = selected[val_size:]
+
+    from torch.utils.data import Subset
+    train_ds = Subset(full_dataset, train_indices)
+    val_ds = Subset(full_dataset, val_indices)
+
+    # Transforms: aplicar en __getitem__ via un wrapper
+    class TransformDataset:
+        def __init__(self, subset, transform):
+            self.subset = subset
+            self.transform = transform
+        def __len__(self): return len(self.subset)
+        def __getitem__(self, idx):
+            img, label = self.subset[idx]
+            return self.transform(img), label
+
+    train_ds_t = TransformDataset(train_ds, train_transform)
+    val_ds_t = TransformDataset(val_ds, val_transform)
+
+    # WeightedRandomSampler para balancear clases durante el entrenamiento
+    train_labels = [full_dataset.targets[i] for i in train_indices]
+    class_counts_train = np.bincount(train_labels, minlength=NUM_CLASSES).astype(float)
+    sample_weights = [1.0 / class_counts_train[l] for l in train_labels]
+    sampler = WeightedRandomSampler(sample_weights, num_samples=len(train_indices), replacement=True)
+
+    train_loader = DataLoader(train_ds_t, batch_size=BATCH_SIZE, sampler=sampler, num_workers=2)
+    val_loader = DataLoader(val_ds_t, batch_size=BATCH_SIZE, shuffle=False, num_workers=2)
 
     # --- Modelo: MobileNetV2 con fine-tuning últimas 3 capas ---
     model = models.mobilenet_v2(weights=models.MobileNet_V2_Weights.IMAGENET1K_V1)
@@ -95,18 +134,10 @@ def main():
     total_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
     print(f"Parámetros entrenables: {total_params:,}")
 
-    # --- Pesos de clase para compensar desequilibrio (eosinophilic_plaque x35 menos que dermatitis) ---
-    import numpy as np
-    class_counts = np.array([len(list((DATA_DIR / cls).glob('*.jpg')))
-                              for cls in full_dataset.classes])
-    class_weights = torch.tensor(1.0 / (class_counts / class_counts.min()),
-                                 dtype=torch.float32).to(device)
-    print(f"Pesos por clase: {dict(zip(full_dataset.classes, class_weights.tolist()))}")
-
     # --- Optimizador y scheduler ---
     optimizer = optim.Adam(filter(lambda p: p.requires_grad, model.parameters()), lr=LR)
     scheduler = optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=EPOCHS)
-    criterion = nn.CrossEntropyLoss(weight=class_weights)
+    criterion = nn.CrossEntropyLoss()
 
     # --- Training loop ---
     best_val_acc = 0.0
@@ -139,8 +170,8 @@ def main():
                 val_loss += loss.item() * imgs.size(0)
                 val_correct += (outputs.argmax(1) == labels).sum().item()
 
-        train_acc = train_correct / train_size
-        val_acc = val_correct / val_size
+        train_acc = train_correct / train_size if train_size > 0 else 0
+        val_acc = val_correct / val_size if val_size > 0 else 0
         elapsed = time.time() - t0
         scheduler.step()
 
