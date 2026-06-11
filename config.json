@@ -59,6 +59,8 @@
   "model_accuracy": {
     "clinical_f1": 0.9675,
     "clinical_accuracy": 0.9909,
-    "vision_accuracy": 0.9342
+    "vision_accuracy": 0.8891,
+    "vision_accuracy_clean": 0.8891,
+    "vision_accuracy_leaky_old": 0.9342
   }
 }
