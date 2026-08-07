@@ -91,6 +91,11 @@ def main():
     cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
     cv_scores = cross_val_score(clf, X, y, cv=cv, scoring='f1_macro', n_jobs=-1)
     print(f"CV F1 macro: {cv_scores.mean():.4f} ± {cv_scores.std():.4f}")
+    # La accuracy también por validación cruzada: la de entrenamiento que se
+    # calcula más abajo mide memorización, no generalización, y publicarla sin
+    # más daba a entender un 0.99 de rendimiento que el modelo no tiene.
+    cv_acc = cross_val_score(clf, X, y, cv=cv, scoring='accuracy', n_jobs=-1)
+    print(f"CV accuracy : {cv_acc.mean():.4f} ± {cv_acc.std():.4f}")
 
     clf.fit(X, y)
 
@@ -136,7 +141,10 @@ def main():
     with open('config.json') as f:
         cfg = json.load(f)
     cfg['model_accuracy']['clinical_f1'] = round(float(cv_scores.mean()), 4)
-    cfg['model_accuracy']['clinical_accuracy'] = round(float(train_acc), 4)
+    cfg['model_accuracy']['clinical_accuracy'] = round(float(cv_acc.mean()), 4)
+    # Se conserva la de entrenamiento con nombre explícito: sirve para detectar
+    # sobreajuste (si se dispara respecto a la de CV), no para publicarla.
+    cfg['model_accuracy']['clinical_train_accuracy'] = round(float(train_acc), 4)
     with open('config.json', 'w') as f:
         json.dump(cfg, f, indent=2)
     print(f"\nConfig actualizado: clinical_f1={cv_scores.mean():.4f}")
