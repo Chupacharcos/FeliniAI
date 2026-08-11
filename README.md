@@ -10,6 +10,34 @@
 
 ---
 
+<!-- LOOP-MAP:START (generado por `php artisan project:loop readme` — no editar a mano) -->
+
+## El bucle que cierra
+
+<p align="center"><img src="https://adrianmoreno-dev.com/bucle/feliniai.svg" alt="Mapa del bucle de FeliniAI — Detector de Alergias Felinas" width="900"></p>
+
+**Para** quien tiene un gato que se rasca sin parar · **En cada brote**
+
+| Etapa | Qué pasa | Quién |
+|---|---|---|
+| **1. Disparador** | Mi gato se rasca sin parar y distinguir el tipo de alergia lleva semanas de pruebas. | persona |
+| **2. Acción** | Cruza la foto de la lesión con los síntomas y la estacionalidad, combinando el modelo de imagen con el tabular. | software |
+| **3. Medición** | Cuál de los cuatro tipos de alergia es más probable, con su probabilidad y qué lo apoya. | software |
+| **4. Decisión** | Decido si cambio el pienso, trato pulgas o voy al veterinario ya. | persona |
+
+### Lo que no hace
+
+- No diagnostica: es una orientación previa, el diagnóstico lo hace el veterinario.
+- Distingue cuatro tipos y ninguno más: pulgas, alimentaria, ambiental y de contacto.
+- No sirve para otra especie: los modelos están entrenados con gatos.
+
+### Por qué está construido así
+
+- **MobileNetV2 en CPU** en vez de una red de visión grande con GPU — Corre en el mismo servidor que el resto del portfolio, sin GPU, y la inferencia se queda por debajo del segundo.
+- **Imagen y síntomas en modelos separados** en vez de un único modelo que lo coma todo junto — Un modelo único obligaría a tener siempre foto y cuestionario. Separados, cada fuente aporta lo que tenga y el otro sigue funcionando.
+
+<!-- LOOP-MAP:END -->
+
 ## ¿Qué hace?
 
 Las alergias felinas afectan al **15-30% de los gatos domésticos** y son la principal causa de visitas dermatológicas veterinarias. Distinguir entre los 4 tipos (pulgas, alimentaria, ambiental, contacto) requiere semanas de pruebas diagnósticas. FeliniAI comprime ese proceso en **<1 segundo de inferencia**.
