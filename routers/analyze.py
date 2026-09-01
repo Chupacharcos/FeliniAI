@@ -337,7 +337,10 @@ Sé concreto, empático y usa lenguaje accesible. No prescribas medicamentos esp
 Finaliza recordando que debe consultar al veterinario."""
 
         response = client.chat.completions.create(
-            model='llama-3.3-70b-versatile',
+            # 2026-09-01: Groq retiró la familia Llama (404 model_not_found).
+            # Modelo distinto al de los agentes de NeuralOps (openai/gpt-oss-*)
+            # para no compartir con ellos el límite de tokens/minuto.
+            model='qwen/qwen3.8-27b',
             messages=[{'role': 'user', 'content': prompt}],
             max_tokens=800,
             temperature=0.7
