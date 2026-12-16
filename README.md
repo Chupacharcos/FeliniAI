@@ -1,7 +1,7 @@
 # FeliniAI — Detector de Alergias Felinas
 
 > Sistema de diagnóstico asistido de alergias en gatos mediante triple pipeline de IA.
-> **F1 macro 0.97** · CPU-only · FastAPI · MobileNetV2 + XGBoost + Groq LLaMA 3.3 70B
+> **F1 macro 0.97** · CPU-only · FastAPI · MobileNetV2 + XGBoost + Groq Qwen3.8 27B
 
 [![Python](https://img.shields.io/badge/Python-3.12-blue)](https://python.org)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115-green)](https://fastapi.tiangolo.com)
@@ -70,7 +70,7 @@ Las alergias felinas afectan al **15-30% de los gatos domésticos** y son la pri
                                  │
           ┌──────────────────────▼───────────────────────┐
           │              LLM MODULE                      │
-          │     Groq — LLaMA 3.3 70B                     │
+          │     Groq — Qwen3.8 27B                       │
           │     Recomendación de tratamiento              │
           │     Señales de alarma · Plan de manejo        │
           └──────────────────────┬───────────────────────┘
@@ -310,7 +310,7 @@ curl -X POST http://localhost:8004/analyze/symptoms \
 | VetAI | Limitado | ✗ | ✗ | Solo clínicas | Privado B2B |
 | Basepaws | ✗ | Genética | ✗ | Web | 89€/test |
 | Ask.Vet | ✗ | ✗ | Básico | Online | 20€/consulta |
-| **FeliniAI** | **MobileNetV2** | **4 tipos** | **Groq LLaMA** | **Web pública** | **Gratis** |
+| **FeliniAI** | **MobileNetV2** | **4 tipos** | **Groq Qwen3.8** | **Web pública** | **Gratis** |
 
 ---
 

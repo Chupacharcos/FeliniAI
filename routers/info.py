@@ -89,6 +89,6 @@ async def get_model_accuracy():
             'clinical': 'XGBoost + Optuna 30 trials + StratifiedKFold 5',
             'vision': 'MobileNetV2 Transfer Learning (ImageNet → Feline)',
             'fusion': 'Weighted Average (clinical 55%, vision 45%)',
-            'llm': 'Groq — LLaMA 3.3 70B'
+            'llm': 'Groq — Qwen3.8 27B'
         }
     }
