@@ -17,6 +17,8 @@ from dotenv import load_dotenv
 load_dotenv()
 
 router = APIRouter()
+from explainability import router as explainability_router
+router.include_router(explainability_router)
 
 # --- Globals (cargados al startup) ---
 xgb_model = None
