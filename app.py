@@ -28,6 +28,8 @@ app.add_middleware(
 
 app.include_router(analyze_router, tags=["Análisis"])
 app.include_router(info_router, tags=["Información"])
+from metrics_endpoint import router as metrics_router
+app.include_router(metrics_router, tags=["Métricas"])
 
 
 @app.on_event("startup")
